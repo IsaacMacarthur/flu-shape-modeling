@@ -1,0 +1,5 @@
+"scheme","config_a","config_b","n_pairs","mean_rel_diff","frac_a_better"
+"rolling","pooled_all","target_only",13,0.0535065448828238,0.307692307692308
+"rolling","pooled_nhsn","target_only",13,0.00477804338122727,0.230769230769231
+"rolling","pooled_all","pooled_nhsn",26,0.0132920793224389,0.461538461538462
+"rolling","pooled_all","hist_mean",26,0.0458029641982669,0.423076923076923

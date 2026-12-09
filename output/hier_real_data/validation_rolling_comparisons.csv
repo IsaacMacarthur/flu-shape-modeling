@@ -1,0 +1,11 @@
+"scheme","group","config_a","config_b","n_pairs","mean_rel_diff","frac_a_better","wilcoxon_p"
+"rolling","nation","hier_sep","geo_only_sep",13,0.0146529702949655,0.230769230769231,0.19091796875
+"rolling","nation","hier_joint","geo_only_joint",13,-0.118560327207275,0.923076923076923,0.00048828125
+"rolling","nation","hier_joint","hier_sep",26,-0.0484739244881904,0.884615384615385,6.03199005126954e-05
+"rolling","nation","hier_sep","hist_mean",26,0.0380035883211911,0.0769230769230769,9.14931297302247e-06
+"rolling","nation","hier_joint","hist_mean",26,-0.0104703361669993,0.5,0.0593548715114594
+"rolling","states","hier_sep","geo_only_sep",611,-0.00458998978182242,0.520458265139116,0.684703935660102
+"rolling","states","hier_joint","geo_only_joint",611,-0.0954694257353039,0.823240589198036,5.82342342310206e-68
+"rolling","states","hier_joint","hier_sep",1261,-0.0314539143037362,0.758128469468676,3.2463221404275e-84
+"rolling","states","hier_sep","hist_mean",1261,0.0316107311413327,0.318794607454401,1.75470164835893e-52
+"rolling","states","hier_joint","hist_mean",1261,0.000156816837596443,0.532910388580492,0.0271407304611501

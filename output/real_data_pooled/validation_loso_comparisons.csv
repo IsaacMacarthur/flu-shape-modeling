@@ -1,0 +1,5 @@
+"scheme","config_a","config_b","n_pairs","mean_rel_diff","frac_a_better"
+"loso","pooled_all","target_only",52,0.0468117840412017,0.423076923076923
+"loso","pooled_nhsn","target_only",52,0.0314408092866689,0.384615384615385
+"loso","pooled_all","pooled_nhsn",52,0.0153709747545328,0.307692307692308
+"loso","pooled_all","hist_mean",52,0.0738521758923794,0.192307692307692

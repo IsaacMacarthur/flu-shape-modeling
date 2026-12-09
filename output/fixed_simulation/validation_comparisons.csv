@@ -1,0 +1,5 @@
+"config_a","config_b","n_pairs","mean_diff","frac_a_better","wilcoxon_p","scheme"
+"nhsn_ili_current","nhsn_only",104,-144.846610360239,0.471153846153846,0.834322494966114,"loso"
+"nhsn_ili_history","nhsn_only",104,-130.309949390504,0.548076923076923,0.0178424839954859,"loso"
+"nhsn_only","hist_mean",104,-107.052257338121,0.644230769230769,0.00635609161429286,"loso"
+"nhsn_ili_current","nhsn_only",52,304.319520572493,0.576923076923077,0.719054133225548,"rolling"

@@ -1,0 +1,464 @@
+<title>Trajectory Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one tool column — controls rows, stat strip, a wide trajectory canvas (or small multiples), notes. */
+:root {
+  --bg: #f6f7f8; --surface: #ffffff; --ink: #14181c; --muted: #5b6470; --faint: #8a929c;
+  --grid: #e6e9ec; --line: #d3d8dd; --traj: #2a78d6; --mean: #0f3b78; --truth: #e0582a; --warn: #a86400; --warn-bg: #fff3df;
+  --chip: #eef1f4; --focus: #2a78d6;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111315; --surface: #191b1e; --ink: #eceef0; --muted: #a3abb5; --faint: #78808a;
+    --grid: #272b30; --line: #3a3f46; --traj: #4b93ea; --mean: #b9d6fb; --truth: #e8693a; --warn: #e5a54a; --warn-bg: #33270f;
+    --chip: #23262a; --focus: #4b93ea; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111315; --surface: #191b1e; --ink: #eceef0; --muted: #a3abb5; --faint: #78808a;
+  --grid: #272b30; --line: #3a3f46; --traj: #4b93ea; --mean: #b9d6fb; --truth: #e8693a; --warn: #e5a54a; --warn-bg: #33270f;
+  --chip: #23262a; --focus: #4b93ea; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 16px; }
+header h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--muted); max-width: 75ch; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; }
+.ctl { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ctl > .lab { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--surface); flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink); padding: 6px 11px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.seg button:hover:not([aria-pressed="true"]):not(:disabled) { background: var(--chip); }
+.seg button:disabled { color: var(--faint); cursor: default; }
+.seg button[aria-pressed="true"]:disabled { background: var(--chip); color: var(--faint); }
+select, .btn { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; }
+.btn { cursor: pointer; }
+.btn:hover { background: var(--chip); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nobs { display: flex; align-items: center; gap: 8px; }
+.nobs input[type=range] { width: 210px; max-width: 46vw; accent-color: var(--traj); }
+.nobs output { font-family: var(--f-mono); font-size: 13px; min-width: 9.5ch; }
+.count input[type=range] { width: 120px; accent-color: var(--traj); }
+.checks { display: flex; gap: 8px 16px; flex-wrap: wrap; padding-bottom: 6px; }
+.checks label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; font-size: 13px; }
+.checks label.off { color: var(--faint); cursor: default; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.stat { background: var(--surface); padding: 10px 14px; min-width: 0; }
+.stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.stat .v { font-family: var(--f-mono); font-size: 17px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat .s { font-size: 12px; color: var(--muted); }
+.flag { display: inline-block; font-family: var(--f-body); font-size: 11px; font-weight: 600; color: var(--warn); background: var(--warn-bg);
+  border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { display: inline-block; width: 22px; height: 0; border-top: 2px solid; }
+.sw.traj { border-color: var(--traj); opacity: 0.45; }
+.sw.hi { border-color: var(--traj); border-top-width: 3px; }
+.sw.mean { border-color: var(--mean); border-top-width: 3px; }
+.sw.truth { border-color: var(--truth); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); display: inline-block; }
+.panels { display: grid; gap: 14px; grid-template-columns: 1fr; }
+.panels.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) { .panels.grid { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 10px 4px; min-width: 0; position: relative; }
+.panel h2 { font-size: 13.5px; font-weight: 600; margin: 2px 4px 6px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.panel h2 .meta { font-family: var(--f-mono); font-weight: 400; font-size: 12px; color: var(--muted); }
+.cv { position: relative; width: 100%; }
+canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 7px;
+  padding: 7px 10px; font-size: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.14); white-space: nowrap; z-index: 2; }
+.tip b { font-weight: 600; }
+.tip .r { display: flex; justify-content: space-between; gap: 14px; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.tip .r span:first-child { font-family: var(--f-body); color: var(--muted); }
+.notes { color: var(--muted); font-size: 12.5px; max-width: 95ch; display: flex; flex-direction: column; gap: 4px; }
+.notes p { margin: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Trajectory Explorer</h1>
+    <p>Held-out (leave-one-season-out) forecasts of national NHSN weekly flu admissions from the empirical-Bayes pooled shape model: the Gaussian and NegBin likelihoods (Ka = 4 run) and pooled_bayes_AR1 / pooled_ar_lds, which replace their independent weekly noise with a smooth AR(1) deviation on the log scale (constant or level-dependent size). Each blue line is one posterior predictive trajectory continuing from the last observed week. Hover a line to pick it out.</p>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><span class="lab" id="lab-season">Held-out season</span><div class="seg" id="season" role="group" aria-labelledby="lab-season"></div></div>
+    <div class="ctl"><span class="lab" id="lab-view">Model</span>
+      <div class="nobs"><select id="cfg" aria-labelledby="lab-view"></select>
+      <div class="seg" id="layout" role="group" aria-label="Layout"><button data-v="one" aria-pressed="true">One</button><button data-v="grid" aria-pressed="false">All</button></div></div></div>
+    <div class="ctl"><span class="lab" id="lab-nobs">Weeks observed</span>
+      <div class="nobs">
+        <button class="btn" id="prev" aria-label="One week fewer">◀</button>
+        <input type="range" id="nobs" min="5" max="34" step="1" value="18" aria-labelledby="lab-nobs">
+        <button class="btn" id="next" aria-label="One week more">▶</button>
+        <button class="btn" id="play">Play</button>
+        <output id="nobs-out" for="nobs">18 wk</output>
+      </div></div>
+  </div>
+  <div class="controls">
+    <div class="ctl"><span class="lab" id="lab-win">Window</span><div class="seg" id="win" role="group" aria-labelledby="lab-win"><button data-v="full" aria-pressed="true">Full season</button><button data-v="4wk" aria-pressed="false">4 weeks ahead</button></div></div>
+    <div class="ctl"><span class="lab" id="lab-kind">Trajectories</span><div class="seg" id="kind" role="group" aria-labelledby="lab-kind"><button data-v="noise" aria-pressed="true">Full trajectories</button><button data-v="mean" aria-pressed="false">Shape only</button></div></div>
+    <div class="ctl count"><span class="lab" id="lab-count">Lines shown</span><div class="nobs"><input type="range" id="count" min="5" max="100" step="5" value="50" aria-labelledby="lab-count"><output id="count-out" for="count">50</output></div></div>
+    <div class="checks">
+      <label><input type="checkbox" id="meanline"> Show mean of trajectories</label>
+      <label><input type="checkbox" id="fullfit"> Show fitted shapes over the observed weeks</label>
+      <label><input type="checkbox" id="truth" checked> Show what happened</label>
+      <label id="lock-lab"><input type="checkbox" id="lock" checked> Fixed y-axis for the season</label>
+    </div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="legend" aria-hidden="true">
+    <span><i class="dot"></i>Observed</span>
+    <span><i class="sw truth"></i>What happened (after the cutoff)</span>
+    <span><i class="sw traj"></i>Sampled trajectories</span>
+    <span id="legend-mean" hidden><i class="sw mean"></i>Mean of trajectories</span>
+    <span><i class="sw hi"></i>Hovered trajectory</span>
+  </div>
+
+  <div class="panels" id="panels"></div>
+
+  <div class="notes">
+    <p>Trajectories are rebuilt from the stored posterior θ draws (first 100 of 1000 per forecast). The season shapes are exact; the reporting noise is redrawn with each forecast's seed, so it matches the original run in distribution, not draw for draw.</p>
+    <p>“Full trajectories” are what WIS scores. For Gaussian and NegBin they add independent week-to-week noise to the shape; for AR(1) they add a smooth log-scale deviation that starts from the last observation and decays toward the shape, plus small count-dependent reporting noise. “Shape only” shows the underlying season shape for each posterior draw.</p>
+    <p>“Show fitted shapes over the observed weeks” draws each posterior draw's season shape across every week in view, including the weeks the model has already seen, so you can judge how well the shapes fit the data and how they continue. Full trajectories over observed weeks would simply equal the data for the AR(1) models, so this view always shows shapes. “Show mean of trajectories” adds the week-by-week mean of all 100 lines (of whichever lines are shown); it sits above the median when the upper tail is long.</p>
+    <p>AR(1) “pooled noise” fits the deviation and reporting noise to every curve in the pool (states included); “national noise” fits them to the national training seasons only. “Level-dependent” (pooled_ar_lds, pooled-only fit) lets the deviation be large off-season and smaller near the peak; these two configs come from the adaptive Metropolis sampler runs (2026-12-02), the others from the original random-walk sampler. Weeks are week-ending Saturdays from the start of September.</p>
+    <p>WIS is the mean over horizons 1–4 for this forecast; the baseline is the FluSight-style flat forecast. Runs with MCMC minimum ESS below 50 are flagged: their trajectories come from a poorly mixed chain.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  const SEASONS = ["2022-23", "2023-24", "2024-25", "2025-26"];
+  const CFGS = [
+    { id: "bayes_nhsn_ar_lds_pool", label: "NHSN pool · AR(1), level-dependent, adaptive sampler (best LOSO)" },
+    { id: "bayes_all_ar_lds_pool", label: "NHSN + ILI+ pool (Ka 3) · AR(1), level-dependent, adaptive sampler (best rolling)" },
+    { id: "bayes_nhsn_negbin", label: "NHSN pool · NegBin" },
+    { id: "bayes_nhsn_gaussian", label: "NHSN pool · Gaussian" },
+    { id: "bayes_all_negbin", label: "NHSN + ILI+ pool (Ka 4) · NegBin" },
+    { id: "bayes_all_gaussian", label: "NHSN + ILI+ pool (Ka 4) · Gaussian" },
+    { id: "bayes_nhsn_ar1", label: "NHSN pool · AR(1), pooled noise" },
+    { id: "bayes_nhsn_ar1_target", label: "NHSN pool · AR(1), national noise" },
+    { id: "bayes_all_ar1", label: "NHSN + ILI+ pool (Ka 3) · AR(1), pooled noise" },
+    { id: "bayes_all_ar1_target", label: "NHSN + ILI+ pool (Ka 3) · AR(1), national noise" }
+  ];
+  const state = { season: "2024-25", cfg: "bayes_nhsn_ar_lds_pool", n: 18, win: "full", kind: "noise", count: 50,
+                  truth: true, lock: true, layout: "one", meanline: false, fullfit: false };
+  const meta = {}, data = {}, status = {};   // meta[season]; data[season][cfg]; status[key] = "loading" | "error"
+  const $ = id => document.getElementById(id);
+  const fmt = v => Math.round(v).toLocaleString("en-US");
+  const fmtK = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(Math.round(v));
+  const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const pd = s => { const [y, m, d] = s.split("-").map(Number); return { y, m: m - 1, d }; };
+  const dateLong = s => { const t = pd(s); return `${MON[t.m]} ${t.d}, ${t.y}`; };
+  const dateShort = s => { const t = pd(s); return `${MON[t.m]} ${t.d}`; };
+  const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+  // ---------- controls ----------
+  const segSeason = $("season");
+  SEASONS.forEach(s => { const b = document.createElement("button"); b.textContent = s; b.dataset.v = s; segSeason.appendChild(b); });
+  const sel = $("cfg");
+  CFGS.forEach(c => { const o = document.createElement("option"); o.value = c.id; o.textContent = c.label; sel.appendChild(o); });
+  function bindSeg(el, key) {
+    el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.disabled) return; state[key] = b.dataset.v; sync(); });
+  }
+  bindSeg(segSeason, "season"); bindSeg($("win"), "win"); bindSeg($("kind"), "kind"); bindSeg($("layout"), "layout");
+  sel.addEventListener("change", () => { state.cfg = sel.value; sync(); });
+  $("nobs").addEventListener("input", e => { state.n = +e.target.value; sync(); });
+  $("count").addEventListener("input", e => { state.count = +e.target.value; sync(); });
+  for (const id of ["truth", "lock", "meanline", "fullfit"]) $(id).addEventListener("change", e => { state[id] = e.target.checked; sync(); });
+  $("prev").addEventListener("click", () => { state.n = Math.max(5, state.n - 1); sync(); });
+  $("next").addEventListener("click", () => { state.n = Math.min(34, state.n + 1); sync(); });
+  let timer = null;
+  function stopPlay() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+  $("play").addEventListener("click", () => {
+    if (timer) return stopPlay();
+    if (state.n >= 34) state.n = 5;
+    $("play").textContent = "Pause"; sync();
+    timer = setInterval(() => { if (state.n >= 34) return stopPlay(); state.n++; sync(); }, 650);
+  });
+
+  // ---------- panels ----------
+  const panelsEl = $("panels");
+  let panels = [];
+  const shownCfgs = () => state.layout === "grid" ? CFGS.map(c => c.id) : [state.cfg];
+  function buildPanels() {
+    const cfgs = shownCfgs();
+    const key = state.layout + ":" + cfgs.join(",");
+    if (panelsEl.dataset.key === key) return;
+    panelsEl.dataset.key = key;
+    panelsEl.className = "panels" + (state.layout === "grid" ? " grid" : "");
+    panelsEl.innerHTML = "";
+    panels = cfgs.map(cfg => {
+      const el = document.createElement("div"); el.className = "panel";
+      const h = document.createElement("h2"); el.appendChild(h);
+      const cv = document.createElement("div"); cv.className = "cv"; el.appendChild(cv);
+      const canvas = document.createElement("canvas"); cv.appendChild(canvas);
+      canvas.setAttribute("role", "img");
+      const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; cv.appendChild(tip);
+      panelsEl.appendChild(el);
+      const p = { cfg, el, h, cv, canvas, tip, hover: null, geo: null };
+      canvas.addEventListener("pointermove", e => onHover(p, e));
+      canvas.addEventListener("pointerleave", () => { p.hover = null; p.tip.hidden = true; draw(p); });
+      new ResizeObserver(() => sizePanel(p)).observe(cv);
+      sizePanel(p);
+      return p;
+    });
+  }
+  function sizePanel(p) {
+    const w = p.cv.clientWidth;
+    const ratio = state.layout === "grid" ? 0.62 : 0.5;
+    p.cv.style.height = Math.max(250, Math.min(620, w * ratio)) + "px";
+    draw(p);
+  }
+
+  // ---------- data (season meta + one file per season x model, loaded on demand) ----------
+  function getJSON(key, url, onDone) {
+    if (status[key] === "loading") return;
+    status[key] = "loading";
+    fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { delete status[key]; onDone(d); render(); })
+      .catch(err => { status[key] = "error"; render(); console.error(err); });
+  }
+  function load() {
+    const s = state.season;
+    if (!meta[s] && status["m:" + s] !== "error") getJSON("m:" + s, `traj_${s}.json`, d => { meta[s] = d; });
+    data[s] = data[s] || {};
+    for (const cfg of shownCfgs())
+      if (!data[s][cfg] && status[s + ":" + cfg] !== "error")
+        getJSON(s + ":" + cfg, `traj_${s}__${cfg}.json`, d => { data[s][cfg] = d.forecasts; });
+  }
+  const fcOf = cfg => (data[state.season] && data[state.season][cfg]) ? data[state.season][cfg][String(state.n)] : undefined;
+  const cfgStatus = cfg => status[state.season + ":" + cfg] || status["m:" + state.season];
+
+  // Lines for the current view. Full-season fit: each draw's shape over the whole window.
+  // Otherwise: lines start at the last observation (week n) and continue with full trajectories or shapes.
+  function view(fc, D, x0, x1) {
+    const n = state.n, full = state.fullfit, kind = full ? "shape" : state.kind;
+    const w0 = full ? x0 : n;
+    const val = (i, w) => {
+      if (kind === "shape") return (!full && w === n) ? D.truth[n - 1] : fc.shape[i][w - 1];
+      return w === n ? D.truth[n - 1] : fc.noise[i][w - n - 1];
+    };
+    const nAll = kind === "shape" ? fc.shape.length : fc.noise.length;
+    return { full, kind, w0, w1: x1, val, nAll };
+  }
+  function meanAt(v, w) { let s = 0; for (let i = 0; i < v.nAll; i++) s += v.val(i, w); return s / v.nAll; }
+
+  // ---------- sync / render ----------
+  function sync() {
+    for (const [id, key] of [["season", "season"], ["win", "win"], ["kind", "kind"], ["layout", "layout"]])
+      $(id).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === state[key])));
+    $("kind").querySelectorAll("button").forEach(b => { b.disabled = state.fullfit; });
+    $("kind").title = state.fullfit ? "Fitted shapes over the observed weeks always shows shapes" : "";
+    sel.value = state.cfg; sel.disabled = state.layout === "grid";
+    $("nobs").value = state.n; $("nobs-out").textContent = state.n + " wk";
+    $("count").value = state.count; $("count-out").textContent = state.count;
+    const lockable = state.win === "full";
+    $("lock").disabled = !lockable; $("lock-lab").classList.toggle("off", !lockable);
+    $("legend-mean").hidden = !state.meanline;
+    render();
+  }
+  function render() {
+    load();
+    buildPanels();
+    panels.forEach(p => { p.hover = null; p.tip.hidden = true; draw(p); });
+    renderStats();
+  }
+
+  function relWis(fc) { return fc && fc.wis_base > 0 ? fc.wis / fc.wis_base : null; }
+  function renderStats() {
+    const D = meta[state.season], el = $("stats");
+    if (!D) { el.innerHTML = `<div class="stat"><div class="k">Loading</div><div class="v">${state.season}</div></div>`; return; }
+    const n = state.n, last = D.truth[n - 1];
+    const truthPk = Math.max(...D.truth), pkWk = D.truth.indexOf(truthPk);
+    let html = `<div class="stat"><div class="k">Last observed week</div><div class="v">${fmt(last)}</div><div class="s">week ${n}, ending ${dateLong(D.dates[n - 1])}</div></div>`;
+    html += `<div class="stat"><div class="k">Season peak (truth)</div><div class="v">${fmt(truthPk)}</div><div class="s">week ${pkWk + 1}, ${dateLong(D.dates[pkWk])}${pkWk + 1 <= n ? " · already observed" : ""}</div></div>`;
+    if (state.layout === "one") {
+      const fc = fcOf(state.cfg);
+      if (fc) {
+        const kind = state.fullfit ? "shape" : state.kind;
+        const rows = (kind === "shape" ? fc.shape.map(r => r.slice(n)) : fc.noise).slice(0, state.count);
+        const pk = rows.map(r => Math.max(...r)).sort((a, b) => a - b);
+        const qq = p => pk[Math.min(pk.length - 1, Math.floor(p * (pk.length - 1)))];
+        const tPk = Math.max(...D.truth.slice(n)), above = pk.filter(v => v >= tPk).length / pk.length;
+        const r = relWis(fc);
+        html += `<div class="stat"><div class="k">Remaining-season peak, ${kind === "shape" ? "shapes" : "trajectories"}</div><div class="v">${fmtK(qq(0.5))} <span class="s">(80%: ${fmtK(qq(0.1))}–${fmtK(qq(0.9))})</span></div><div class="s">truth ${fmtK(tPk)} · ${Math.round(above * 100)}% of lines reach it</div></div>`;
+        html += `<div class="stat"><div class="k">WIS, 1–4 weeks ahead</div><div class="v">${fmt(fc.wis)} <span class="s">vs ${fmt(fc.wis_base)}</span></div><div class="s">${r == null ? "" : r.toFixed(2) + "× the flat baseline"}</div></div>`;
+        html += `<div class="stat"><div class="k">MCMC min ESS</div><div class="v">${fc.min_ess}${fc.min_ess < 50 ? '<span class="flag">low</span>' : ""}</div><div class="s">of 1000 draws</div></div>`;
+      }
+    }
+    el.innerHTML = html;
+  }
+
+  // ---------- drawing ----------
+  function niceStep(max) {
+    const raw = max / 5, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p;
+  }
+  function qtl(arr, p) { const s = arr.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * (s.length - 1)))]; }
+
+  function draw(p) {
+    const cfgLabel = CFGS.find(c => c.id === p.cfg).label;
+    const canvas = p.canvas, ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+    if (!W || !H) return;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const C = { ink: tok("--ink"), muted: tok("--muted"), faint: tok("--faint"), grid: tok("--grid"), line: tok("--line"),
+                traj: tok("--traj"), mean: tok("--mean"), truth: tok("--truth"), surface: tok("--surface") };
+    const D = meta[state.season];
+    const mono = getComputedStyle(document.documentElement).getPropertyValue("--f-mono");
+    ctx.font = `12px ${mono}`; ctx.fillStyle = C.muted; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    const fc = fcOf(p.cfg), st = cfgStatus(p.cfg);
+    if (!D || (!fc && st)) {
+      p.h.textContent = cfgLabel;
+      ctx.fillText(st === "error" ? "Couldn't load this model's data. Open the page from its published link, not as a local file." : "Loading trajectories…", 16, 28);
+      return;
+    }
+    const n = state.n, truth = D.truth;
+    const r = relWis(fc);
+    p.h.innerHTML = `${cfgLabel}${state.layout === "grid" && fc ? `<span class="meta">WIS ${r == null ? "–" : r.toFixed(2) + "×"} baseline · ESS ${fc.min_ess}${fc.min_ess < 50 ? '</span><span class="flag">low ESS</span>' : "</span>"}` : ""}`;
+    canvas.setAttribute("aria-label", `${cfgLabel}: ${state.season} held out, ${n} weeks observed`);
+    const x0 = state.win === "full" ? 1 : Math.max(1, n - 11), x1 = state.win === "full" ? 52 : Math.min(52, n + 4);
+    const v = fc ? view(fc, D, x0, x1) : null;
+    const cnt = v ? Math.min(state.count, v.nAll) : 0;
+    const small = W < 520;
+    const m = { l: small ? 40 : 52, r: 12, t: 14, b: 28 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+
+    let ymax;
+    if (state.lock && state.win === "full") ymax = Math.max(...truth) * 1.6;
+    else {
+      const vis = [];
+      if (v) for (let w = Math.max(x0, v.w0); w <= x1; w++) for (let i = 0; i < cnt; i++) vis.push(v.val(i, w));
+      let tmax = 0; for (let w = x0; w <= x1; w++) if (w <= n || state.truth) tmax = Math.max(tmax, truth[w - 1]);
+      ymax = Math.max(tmax, vis.length ? qtl(vis, 0.98) : 0) * 1.08;
+    }
+    ymax = Math.max(ymax, 10);
+    const step = niceStep(ymax); ymax = Math.ceil(ymax / step) * step;
+    const X = w => m.l + (w - x0) / (x1 - x0) * pw, Y = val => m.t + ph - Math.min(val, ymax * 1.02) / ymax * ph;
+    p.geo = { X, Y, x0, x1, m, pw, ph, n, cnt, v };
+
+    // grid + axes
+    ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.font = `11px ${mono}`;
+    for (let val = 0; val <= ymax + 1e-9; val += step) {
+      const y = Math.round(Y(val)) + 0.5;
+      ctx.strokeStyle = val === 0 ? C.line : C.grid; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(m.l, y); ctx.lineTo(W - m.r, y); ctx.stroke();
+      ctx.fillStyle = C.muted; ctx.fillText(fmtK(val), m.l - 7, y);
+    }
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    if (state.win === "full") {
+      for (let w = x0; w <= x1; w++) {
+        const t = pd(D.dates[w - 1]), prev = w > 1 ? pd(D.dates[w - 2]) : null;
+        if (prev && prev.m === t.m) continue;
+        const x = Math.round(X(w)) + 0.5;
+        ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x, m.t + ph); ctx.lineTo(x, m.t + ph + 4); ctx.stroke();
+        if (small && t.m % 2) continue;
+        ctx.fillStyle = C.muted; ctx.fillText(MON[t.m] + (t.m === 0 ? ` '${String(t.y).slice(2)}` : ""), x, m.t + ph + 7);
+      }
+    } else {
+      const every = small ? 3 : 2;
+      for (let w = x0; w <= x1; w++) {
+        const x = Math.round(X(w)) + 0.5;
+        ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x, m.t + ph); ctx.lineTo(x, m.t + ph + 4); ctx.stroke();
+        if ((x1 - w) % every) continue;
+        ctx.fillStyle = C.muted; ctx.fillText(dateShort(D.dates[w - 1]), x, m.t + ph + 7);
+      }
+    }
+
+    ctx.save(); ctx.beginPath(); ctx.rect(m.l, m.t - 2, pw, ph + 2); ctx.clip();
+    const xc = X(n + 0.5);
+    ctx.strokeStyle = C.faint; ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(xc, m.t); ctx.lineTo(xc, m.t + ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.faint; ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.font = `11px ${mono}`;
+    if (xc < m.l + pw - 70) ctx.fillText("forecast →", xc + 6, m.t + 2);
+
+    const path = (fn) => {
+      ctx.beginPath(); let first = true;
+      for (let w = Math.max(x0, v.w0); w <= x1; w++) { const x = X(w), y = Y(fn(w)); if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y); }
+    };
+    if (v) {
+      ctx.strokeStyle = C.traj; ctx.lineWidth = 1.2; ctx.lineJoin = "round";
+      ctx.globalAlpha = Math.min(0.55, Math.max(0.09, 1.15 / Math.sqrt(cnt)));
+      for (let i = 0; i < cnt; i++) { if (p.hover && p.hover.i === i) continue; path(w => v.val(i, w)); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+    if (state.truth) {
+      ctx.strokeStyle = C.truth; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(X(n), Y(truth[n - 1]));
+      for (let w = n + 1; w <= x1; w++) ctx.lineTo(X(w), Y(truth[w - 1]));
+      ctx.stroke();
+      ctx.fillStyle = C.truth;
+      for (let w = n + 1; w <= x1; w++) { ctx.beginPath(); ctx.arc(X(w), Y(truth[w - 1]), 2.3, 0, 7); ctx.fill(); }
+    }
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4;
+    ctx.beginPath(); for (let w = x0; w <= n; w++) (w === x0 ? ctx.moveTo : ctx.lineTo).call(ctx, X(w), Y(truth[w - 1])); ctx.stroke();
+    ctx.fillStyle = C.ink;
+    for (let w = x0; w <= n; w++) { ctx.beginPath(); ctx.arc(X(w), Y(truth[w - 1]), 2.8, 0, 7); ctx.fill(); }
+    if (v && state.meanline) {
+      ctx.strokeStyle = C.surface; ctx.lineWidth = 6; path(w => meanAt(v, w)); ctx.stroke();
+      ctx.strokeStyle = C.mean; ctx.lineWidth = 3; path(w => meanAt(v, w)); ctx.stroke();
+    }
+    if (v && p.hover) {
+      const i = p.hover.i;
+      ctx.strokeStyle = C.surface; ctx.lineWidth = 5; path(w => v.val(i, w)); ctx.stroke();
+      ctx.strokeStyle = C.traj; ctx.lineWidth = 2.4; path(w => v.val(i, w)); ctx.stroke();
+      const w = p.hover.w, x = X(w), y = Y(v.val(i, w));
+      ctx.fillStyle = C.surface; ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fill();
+      ctx.fillStyle = C.traj; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+    if (!fc) { ctx.fillStyle = C.muted; ctx.font = `12px ${mono}`; ctx.textAlign = "left"; ctx.fillText("No forecast saved for this combination.", m.l + 10, m.t + 20); }
+  }
+
+  function onHover(p, e) {
+    const g = p.geo, D = meta[state.season];
+    if (!g || !D || !g.v || !g.cnt) return;
+    const v = g.v;
+    const rect = p.canvas.getBoundingClientRect(), mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const w = Math.round(g.x0 + (mx - g.m.l) / g.pw * (g.x1 - g.x0));
+    const wMin = v.full ? Math.max(g.x0, v.w0) : g.n + 1;
+    let best = null;
+    if (w >= wMin && w <= g.x1 && mx >= g.m.l) {
+      let bd = Infinity;
+      for (let i = 0; i < g.cnt; i++) { const d = Math.abs(g.Y(v.val(i, w)) - my); if (d < bd) { bd = d; best = i; } }
+      if (bd > 36) best = null;
+    }
+    const prev = p.hover;
+    p.hover = best == null ? null : { i: best, w };
+    if (!prev || !p.hover || prev.i !== p.hover.i || prev.w !== p.hover.w) draw(p);
+    if (!p.hover) { p.tip.hidden = true; return; }
+    let pk = -Infinity, pkW = g.n + 1;
+    for (let ww = g.n + 1; ww <= 52; ww++) { const val = v.val(best, ww); if (val > pk) { pk = val; pkW = ww; } }
+    const ahead = w - g.n;
+    let html = `<b>Week ending ${dateLong(D.dates[w - 1])}</b> <span style="color:var(--muted)">· ${ahead > 0 ? ahead + " wk ahead" : ahead === 0 ? "last observed week" : (-ahead) + " wk before cutoff"}</span>`;
+    html += `<div class="r"><span>${v.kind === "shape" ? "Shape" : "Trajectory"} #${best + 1}</span><span>${fmt(v.val(best, w))}</span></div>`;
+    if (state.meanline) html += `<div class="r"><span>Mean of lines</span><span>${fmt(meanAt(v, w))}</span></div>`;
+    if (state.truth || w <= g.n) html += `<div class="r"><span>${w <= g.n ? "Observed" : "What happened"}</span><span>${fmt(D.truth[w - 1])}</span></div>`;
+    html += `<div class="r"><span>Its peak after the cutoff</span><span>${fmt(pk)} · ${dateShort(D.dates[pkW - 1])}</span></div>`;
+    p.tip.innerHTML = html; p.tip.hidden = false;
+    const cw = p.cv.clientWidth, tw = p.tip.offsetWidth, th = p.tip.offsetHeight;
+    let left = g.X(w) + 14; if (left + tw > cw - 4) left = g.X(w) - tw - 14;
+    let top = my - th - 12; if (top < 4) top = my + 16;
+    p.tip.style.left = Math.max(4, left) + "px"; p.tip.style.top = top + "px";
+  }
+
+  const redraw = () => panels.forEach(draw);
+  try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw); } catch (e) {}
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
+  sync();
+})();
+</script>
