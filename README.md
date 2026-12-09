@@ -2,15 +2,13 @@
 
 Forecasting the rest of a flu season from its beginning, using the *shape* of past seasons.
 
-> This file is a short overview. The older, much longer methods write-up for the frequentist
-> model and its extensions is now `README_full.md`. Per-folder details are in `R/README.md`
+> This file is a short overview. Per-folder details are in `R/README.md`
 > (code and models), `data/README.md` (data files) and `scripts/README.md` (run scripts and
 > their arguments).
 >
 > **Interactive trajectory explorer:** <https://claude.ai/artifact/JfVNijYSLWoB79FNvK5W7Q>
 > shows held-out forecasts as individual sample trajectories fanning off the observed data
-> (see [Trajectory explorer](#trajectory-explorer) below). The link is private: it opens only
-> for its owner until it is shared from the page's Share menu.
+> (see [Trajectory explorer](#trajectory-explorer) below).
 
 ## The problem
 
@@ -83,8 +81,7 @@ Details for each are in `R/README.md`.
 ## How it is evaluated
 
 - **Simulation first.** The simulators create seasons with known phase and amplitude so the
-  machinery can be checked before touching real data. (A flaw in the first simulator,
-  early-season intensity leakage, is described in the old README.)
+  machinery can be checked before touching real data.
 - **Real data validation**, with everything refitted inside each fold:
   - **LOSO**: hold out each NHSN season, train on the rest.
   - **Rolling origin**: train only on earlier seasons.
@@ -124,6 +121,7 @@ the baseline). Full tables are in `pooled_bayes_ar1_summary.md` (AR(1) models, s
 
 Caveat: there are only 4 LOSO folds and 2 rolling folds, so small differences between
 configurations are suggestive at best, and rolling rankings in particular are fragile.
+
 
 ## Trajectory explorer
 
@@ -182,17 +180,3 @@ R >= 4.5, `fdasrvf`, and `epidatr` + `dplyr` for downloads; they fall back to th
 CSVs in `data/` when offline. The Bayesian scripts also need `coda` and `posterior`, and
 the explorer export needs `jsonlite`. Run times range from a few minutes to about an hour.
 
-### Notes and findings
-
-| File | Contents |
-|---|---|
-| `shape_plan.md` | Original specification for the frequentist model |
-| `findings_prefix_fit.md` | Why LOSO forecasts don't trace the observed weeks (only 3 training seasons) |
-| `ili_plus_history_findings.md` | How to get ILI+ before 2016 via Reich Lab `iddata` |
-| `bayes_pooled_takeaways.md`, `bayes_pooled_results_2026-11-17.md` | EB pooled model results |
-| `bayes_pooled_ka4_takeaways.md` | Four amplitude components in the `all` pool |
-| `bayes_filter_takeaways.md` | Does filtering trajectories by closeness help? |
-| `pooled_bayes_ar1_summary.md` | AR(1) and level-dependent AR(1) noise models and the adaptive sampler: model statement, full validation results, Q&A |
-| `trajectory_realism_notes.md` | Why trajectories looked unrealistic, and the checks behind the AR(1) work |
-| `trajectory_explorer_notes.md` | How the first version of the explorer was built (the page has since gained more models, a mean overlay and a full-season option; see the section above) |
-| `shape_components_notes.md` | Should Ka and Kp be larger? |
