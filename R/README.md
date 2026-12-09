@@ -14,6 +14,7 @@ All reusable functions live here. There are no stand-alone scripts in this folde
 | `representations.R` | Amplitude FPCA of aligned curves (in function space, so prefix fitting stays linear) and phase PCA of the CLR-transformed warps; maps scores back to curves |
 | `data_fetch.R` | Downloads or reuses cached NHSN and ILI+ data (national, state, historical), splits into seasons, builds (week x season) matrices per geography |
 | `plots.R`, `plots_hier.R` | Diagnostic plots (base graphics, PNG output) for the base and hierarchical models |
+| `plots_bayes_registration.R` | Warping-function plots for the empirical-Bayes pooled model: `bayes_warp()` (the warp a score vector implies), `plot_bayes_registration()` (training warps, prior over warps, posterior warps by weeks observed, held-out season's own warp via `held_out_warp()`) |
 
 ## Models
 

@@ -1,0 +1,6 @@
+"season","config","weeks_observed","band_width","truth_inside","median_abs_err"
+"2024-25","bayes_all_ar_lds_pool",NA,0.188,1,0.024
+"2024-25","bayes_all_ar_lds_pool",8,0.179,1,0.053
+"2024-25","bayes_all_ar_lds_pool",14,0.098,0.88,0.036
+"2024-25","bayes_all_ar_lds_pool",18,0.07,0.86,0.034
+"2024-25","bayes_all_ar_lds_pool",24,0.02,0.08,0.04

@@ -168,6 +168,7 @@ scripts/                entry-point scripts (run_*.R and export_trajectory_explo
 | `run_bayes_filter.R` | Closeness-filtered / ABC forecasts on top of the Bayes model |
 | `run_prior_predictive.R` | Prior predictive check for the EB pooled model: where each held-out season falls in the prior, and whether the shape space can reproduce it |
 | `export_trajectory_explorer.R` | Writes the data files (JSON) for the trajectory explorer page from saved runs |
+| `run_bayes_registration_plot.R` | Warping-function plots for the Bayesian model: training warps, prior over warps, posterior warps by weeks observed, and the held-out season's own warp. Reads a saved Bayes run, no refit |
 
 Run from anywhere, e.g. `Rscript scripts/run_bayes_pooled.R`; each script moves to the project root first, so `R/`, `data/` and `output/` stay where they are. Real-data scripts need
 R >= 4.5, `fdasrvf`, and `epidatr` + `dplyr` for downloads; they fall back to the cached
