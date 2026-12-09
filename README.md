@@ -92,8 +92,7 @@ Details for each are in `R/README.md`.
 ## Headline results so far
 
 Relative WIS = WIS divided by the FluSight flat-baseline WIS (lower is better; below 1 beats
-the baseline). Full tables are in `pooled_bayes_ar1_summary.md` (AR(1) models, sections
-9-11), `bayes_pooled_results_2026-11-17.md` and `bayes_pooled_ka4_takeaways.md`.
+the baseline).
 
 | Model | LOSO | Rolling |
 |---|---|---|
@@ -154,11 +153,6 @@ output/                 results, plots, and .rds files, one subfolder per run (n
                         further); output/trajectory_explorer/ holds the explorer page and its data
 scripts/                entry-point scripts (run_*.R and export_trajectory_explorer.R); each runs one
                         study and writes to output/<name>/
-output_*_log.txt        console logs saved from the runs
-*_takeaways.md, *_notes.md, *_findings.md, shape_plan.md, pooled_bayes_ar1_summary.md
-                        write-ups: plan, results, and analysis notes (see list below)
-README.md               this overview
-README_full.md          original long methods README (frequentist model and its extensions)
 ```
 
 ### Run scripts (`scripts/`)

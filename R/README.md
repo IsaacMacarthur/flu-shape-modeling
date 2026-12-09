@@ -91,13 +91,12 @@ Replaces independent weekly noise with a smooth, persistent deviation on the log
 (`log(x + c0) = log(f + c0) + d_t + e_t`, where `d_t` is AR(1) and `e_t` is small reporting
 noise). The shape layer is unchanged; only the observation model differs. Forecast
 trajectories start at the last observation and the offset decays at rate `rho`. This was
-written to fix unrealistic trajectories (see `trajectory_realism_notes.md`). The `_target`
+written to fix unrealistic trajectories. The `_target`
 variants fit the noise parameters to national NHSN training seasons only; the others use
 every curve in the pool. The `ar_lds*` variants let the deviation size depend on the level
 of the curve: `s(x)^2 = s_inf^2 + s_0^2 c1 / (x + c1)`, large off-season and `s_inf` near the
 peak (the floor `c0` is fixed at 0.005, which stops the fit from collapsing). Parameters are
-fitted by maximum likelihood with a Kalman filter. Full model statement and validation
-results: `pooled_bayes_ar1_summary.md`.
+fitted by maximum likelihood with a Kalman filter.
 
 ### 7. Closeness-filtered forecasts: `bayes_filter.R`
 
